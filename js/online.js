@@ -201,7 +201,7 @@
         <input class="field" id="uname" maxlength="16" value="${esc(p.username || "")}" />
         <div class="btn-row"><button class="btn btn-primary" id="uname-save">Save name</button></div>
         <div class="kv-list" style="margin-top:16px">
-          <div class="kv"><span>Current streak</span><span class="v">🔥 ${p.current_streak || 0}</span></div>
+          <div class="kv"><span>Current streak</span><span class="v"><svg class="ic flame" aria-hidden="true"><use href="#i-flame"/></svg>${p.current_streak || 0}</span></div>
           <div class="kv"><span>Max streak</span><span class="v">${p.max_streak || 0}</span></div>
           <div class="kv"><span>Wins</span><span class="v">${p.total_wins || 0}</span></div>
         </div>
@@ -234,8 +234,8 @@
       `<div class="lb-row${O.profile && r.username === O.profile.username ? " me" : ""}">
          <span class="lb-rank">${i + 1}</span>
          <span class="lb-name">${esc(r.username)}</span>
-         <span class="lb-streak">🔥 ${r.streak}</span>
-         <span class="lb-pts">✦ ${r.points != null ? r.points : 0}</span>
+         <span class="lb-streak"><svg class="ic flame" aria-hidden="true"><use href="#i-flame"/></svg>${r.streak}</span>
+         <span class="lb-pts"><svg class="ic spark" aria-hidden="true"><use href="#i-spark"/></svg>${r.points != null ? r.points : 0}</span>
        </div>`).join("") + `</div>`;
   }
 
@@ -292,7 +292,7 @@
         p.split("").map((c, j) => `<span class="mini-cell ${cls[c] || "x"}">${esc((word[j] || "").toUpperCase())}</span>`).join("") +
         `</div>`;
     }).join("");
-    return `<div class="grid-card">
+    return `<div class="grid-card${O.profile && r.username === O.profile.username ? " me" : ""}">
         <div class="grid-head"><span>${esc(r.username)}</span><span class="grid-res">${r.solved ? r.tries + "/6" : "X/6"}</span></div>
         <div class="mini-grid">${rows}</div>
       </div>`;

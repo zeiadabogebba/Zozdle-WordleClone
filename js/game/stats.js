@@ -42,7 +42,7 @@ export function renderDist(rows, dist, curTries) {
     const n = dist[i] || 0;
     const wrap = document.createElement("div");
     wrap.className = "dist-row";
-    wrap.innerHTML = `<span>${i}</span><span class="dist-bar${i === curTries ? " cur" : ""}" style="width:${Math.max(8, (n / maxBar) * 100)}%">${n}</span>`;
+    wrap.innerHTML = `<span>${i}</span><span class="dist-bar${i === curTries ? " cur" : n && n === maxBar ? " max" : ""}" style="width:${Math.max(8, (n / maxBar) * 100)}%">${n}</span>`;
     distEl.appendChild(wrap);
   }
 }

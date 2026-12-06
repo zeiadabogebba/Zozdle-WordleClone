@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
-  <title>Zozdle — neon word game</title>
-  <meta name="description" content="Zozdle — a neon-arcade daily word game. Guess the hidden 4, 5 or 6 letter word. A new mystery length every day." />
-  <meta name="theme-color" content="#08060f" />
+  <title>Zozdle — daily word game</title>
+  <meta name="description" content="Zozdle — a daily word game. Guess the hidden 4, 5 or 6 letter word. A new mystery length every day." />
+  <meta name="theme-color" content="#fbf9f5" />
 
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest" />
@@ -13,13 +13,13 @@
   <link rel="apple-touch-icon" href="icons/icon.svg" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Zozdle" />
 
-  <!-- Fonts: Press Start 2P (logo accent) + Space Grotesk (readable body) -->
+  <!-- Fonts: Cinzel (wordmark, titles) + Lato (UI) + Source Code Pro (numbers, codes) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Lato:wght@400;700;900&family=Source+Code+Pro:wght@500;600;700&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/styles.css" />
 </head>
@@ -34,6 +34,8 @@
     <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M21 18H8a2 2 0 0 1-1.42-.587l-3.994-4a2 2 0 0 1 0-2.826l3.994-4A2 2 0 0 1 8 6h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2Z"/><path d="m12 9 4 6"/><path d="m16 9-4 6"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
   </svg>
 
@@ -57,7 +59,7 @@
 
     <div class="subline" id="subline" aria-live="polite">
       <span id="sub-mode">Daily</span>
-      <span class="dot">·</span>
+      <span class="dot">•</span>
       <span id="sub-meta"><span class="len" id="sub-len">5</span> letters</span>
       <span id="sub-answer" class="hidden"></span>
     </div>
@@ -80,31 +82,32 @@
       </div>
         <p>Guess the hidden word in <strong>6 tries</strong>. Every guess must be a real word of the correct length.</p>
 
-      <p style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--faint);margin:14px 0 6px">Tile colours</p>
-      <p><span class="ex"><span class="tile correct"><span class="glyph">W</span></span></span> <strong>Green</strong> — right letter, right spot.</p>
-      <p><span class="ex"><span class="tile present"><span class="glyph">O</span></span></span> <strong>Amber</strong> — in the word, wrong spot.</p>
-      <p><span class="ex"><span class="tile absent"><span class="glyph">R</span></span></span> <strong>Grey</strong> — not in the word at all.</p>
+      <p class="sec">Tile colours</p>
+      <p class="ex-row"><span class="tile correct"><span class="glyph">W</span></span> <span><strong>Green</strong> — right letter, right spot.</span></p>
+      <p class="ex-row"><span class="tile present"><span class="glyph">O</span></span> <span><strong>Amber</strong> — in the word, wrong spot.</span></p>
+      <p class="ex-row"><span class="tile absent"><span class="glyph">R</span></span> <span><strong>Grey</strong> — not in the word at all.</span></p>
 
-      <p style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--faint);margin:14px 0 6px">The twist</p>
-      <p>Each day the word is <strong>4, 5 or 6 letters</strong> — the length is part of the puzzle. You find out when the board appears.</p>
+      <div class="callout">
+        <p class="sec">The twist</p>
+        <p>Each day the word is <strong>4, 5 or 6 letters</strong> — the length is part of the puzzle. You find out when the board appears.</p>
+      </div>
 
-      <p style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--faint);margin:14px 0 6px">Modes</p>
+      <p class="sec">Modes</p>
       <p><strong>Daily</strong> — one new word every day, the same for everyone worldwide. Share your coloured grid after you finish.</p>
       <p><strong>Archive</strong> — play any past daily you missed. Archive results count toward your played &amp; win stats but never your streak.</p>
       <p><strong>Practice</strong> — endless random words any time. Practice games are completely separate and never affect your stats.</p>
 
-      <p style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--faint);margin:14px 0 6px">Points</p>
+      <p class="sec">Points</p>
       <p>Every solved game earns points based on how few tries it took:</p>
-      <p style="font-family:monospace;font-size:14px;line-height:2;margin:4px 0 0 8px">
-        1 try → <strong>6 pts</strong> &nbsp;·&nbsp; 2 tries → <strong>5 pts</strong> &nbsp;·&nbsp; 3 tries → <strong>4 pts</strong> &nbsp;·&nbsp;
-        4 tries → <strong>3 pts</strong> &nbsp;·&nbsp; 5 tries → <strong>2 pts</strong> &nbsp;·&nbsp; 6 tries → <strong>1 pt</strong>
-      </p>
-      <p style="margin-top:8px">Points are shown on leaderboards as <strong>✦ pts</strong> and break ties when players have the same streak.</p>
+      <div class="pts">
+        <span>1 try<b>6 pts</b></span><span>2 tries<b>5 pts</b></span><span>3 tries<b>4 pts</b></span><span>4 tries<b>3 pts</b></span><span>5 tries<b>2 pts</b></span><span>6 tries<b>1 pt</b></span>
+      </div>
+      <p>Points are shown on leaderboards as <strong>✦ pts</strong> and break ties when players have the same streak.</p>
 
-      <p style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--faint);margin:14px 0 6px">Stats &amp; streaks</p>
+      <p class="sec">Stats &amp; streaks</p>
       <p>Your <strong>streak</strong> grows by completing the Daily each day in a row. Miss a day and it resets — the Archive can't recover it. Sign in to compete on global and league leaderboards.</p>
 
-      <p style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--faint);margin:14px 0 6px">Notifications</p>
+      <p class="sec">Notifications</p>
       <p>Signed in, you can switch on two reminders in <strong>Settings</strong>: a nudge when the <strong>new Zozdle goes live</strong>, and a heads-up <strong>1 hour before it changes</strong> if you haven't played — so your streak never slips.</p>
 
       <div class="btn-row" style="margin-top:18px"><button class="btn btn-primary" data-close>Got it</button></div>
@@ -132,14 +135,14 @@
       </div>
 
       <div id="dist-section">
-        <p class="lbl" style="text-transform:uppercase;color:var(--faint);font-size:12px;margin:0 0 6px">Guess distribution</p>
+        <p class="sec">Guess distribution</p>
         <div class="dist" id="dist"></div>
       </div>
 
       <div id="countdown-wrap" class="countdown hidden">Next Zozdle in <b id="countdown">--:--:--</b></div>
 
       <div class="btn-row">
-        <button class="btn btn-primary" id="btn-share"><svg class="ic" style="width:20px;height:20px"><use href="#i-share"/></svg> Share</button>
+        <button class="btn btn-primary" id="btn-share"><svg class="ic"><use href="#i-share"/></svg> Share</button>
         <button class="btn btn-ghost hidden" id="btn-leaderboard">Leaderboards</button>
         <button class="btn btn-ghost hidden" id="btn-newpractice">New random word</button>
       </div>
@@ -153,8 +156,9 @@
         <h2 id="set-title">Settings</h2>
         <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
       </div>
+      <div class="toggle-group">
       <div class="toggle-row">
-        <span>Hard mode<br><span style="font-size:15px;color:var(--faint)">Revealed hints must be reused</span></span>
+        <span>Hard mode<small>Revealed hints must be reused</small></span>
         <label class="switch"><input type="checkbox" id="set-hard"><span class="track"></span><span class="thumb"></span></label>
       </div>
       <div class="toggle-row">
@@ -166,18 +170,22 @@
         <label class="switch"><input type="checkbox" id="set-motion"><span class="track"></span><span class="thumb"></span></label>
       </div>
 
-      <p style="font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--faint);margin:18px 0 4px">Notifications</p>
+      </div>
+
+      <p class="sec">Notifications</p>
+      <div class="toggle-group alerts">
       <div class="toggle-row">
-        <span>New Zozdle alert<br><span style="font-size:15px;color:var(--faint)">Notify me when the new Zozdle is available</span></span>
+        <span>New Zozdle alert<small>Notify me when the new Zozdle is available</small></span>
         <label class="switch"><input type="checkbox" id="set-notify-new"><span class="track"></span><span class="thumb"></span></label>
       </div>
       <div class="toggle-row">
-        <span>Last-hour reminder<br><span style="font-size:15px;color:var(--faint)">Notify me 1 hour before it changes if I haven't played</span></span>
+        <span>Last-hour reminder<small>Notify me 1 hour before it changes if I haven't played</small></span>
         <label class="switch"><input type="checkbox" id="set-notify-before"><span class="track"></span><span class="thumb"></span></label>
       </div>
-      <p id="notify-note" style="font-size:14px;color:var(--faint);margin:6px 0 0"></p>
+      </div>
+      <p id="notify-note"></p>
 
-      <p style="font-size:15px;color:var(--faint);margin-top:14px;text-align:center">Zozdle · a neon word game</p>
+      <p class="foot">Zozdle • Season I • Gold Marble</p>
     </div>
   </div>
 
@@ -188,7 +196,7 @@
         <h2 id="archive-title">Archive</h2>
         <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
       </div>
-      <p class="cal-legend">Play past puzzles · <span class="dot done"></span> played · <span class="dot miss"></span> missed · <span class="dot today"></span> today</p>
+      <p class="cal-legend">Play past puzzles • <span class="dot done"></span> played • <span class="dot miss"></span> missed • <span class="dot today"></span> today</p>
       <div id="archive-cal" class="cal"></div>
     </div>
   </div>

@@ -1,6 +1,6 @@
 
 
-const CACHE = "zozdle-v24";
+const CACHE = "zozdle-v25";
 const ASSETS = [
   "./",
   "./index.html",
@@ -21,6 +21,8 @@ const ASSETS = [
   "./js/game/notifications-ui.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
+  "./images/gold-marble.webp",
+  "./images/panel-ivory.webp",
 ];
 
 self.addEventListener("install", (e) => {
