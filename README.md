@@ -58,7 +58,7 @@ Archive plays write to the same `plays` table as the daily but call `submit_arch
 
 ### Points
 
-Each solved game scores `7 − tries` points (6 for a first-guess win, down to 1 for a sixth-try win), computed and stored server-side inside the same transaction that updates the streak — never trusted from the client. From Season 1, only Daily games earn season points. Leaderboards sort by points, with a switch to sort by streak.
+Each solved game scores `7 − tries` points (6 for a first-guess win, down to 1 for a sixth-try win), computed and stored server-side inside the same transaction that updates the streak — never trusted from the client. Archive games earn season points only for puzzles from the season now running. Leaderboards sort by points, with a switch to sort by streak.
 
 ### Seasons
 
