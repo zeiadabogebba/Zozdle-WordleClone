@@ -6,7 +6,14 @@
   const ok = !!(cfg.url && cfg.anonKey && /^https?:\/\//.test(cfg.url) && window.supabase);
   const $ = (s) => document.querySelector(s);
 
-  const O = (window.ZOZDLE_ONLINE = { enabled: ok, user: null, profile: null });
+  const O = (window.ZOZDLE_ONLINE = { enabled: ok, user: null, profile: null, seasons: [] });
+
+  O.seasonName = (n) => {
+    if (!n) return "Season 0";
+    let r = "";
+    for (const [v, s] of [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]) while (n >= v) { r += s; n -= v; }
+    return "Season " + r;
+  };
 
   if (!ok) {
     document.addEventListener("DOMContentLoaded", () =>
@@ -47,7 +54,25 @@
   const closeModals = () => document.querySelectorAll(".backdrop.open").forEach((b) => b.classList.remove("open"));
   const localDate = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
+  const SEASONS_KEY = "zozdle-seasons-v1";
+  try { O.seasons = JSON.parse(localStorage.getItem(SEASONS_KEY)) || []; } catch {}
+  O.seasonsReady = (async () => {
+    try {
+      const { data, error } = await sb.rpc("list_seasons");
+      if (error || !Array.isArray(data)) return;
+      O.seasons = data;
+      localStorage.setItem(SEASONS_KEY, JSON.stringify(data));
+    } catch {}
+  })();
+  O.playerProfile = async (name) => {
+    const { data, error } = await sb.rpc("player_profile", { p_username: name });
+    if (error) throw error;
+    if (!data || data.error) throw new Error("Player not found");
+    return data;
+  };
+
   async function loadProfile() {
+    O.me = null;
     if (!O.user) { O.profile = null; O.dist = null; return; }
     const [{ data: prof, error }, { data: plays }] = await Promise.all([
       sb.from("profiles").select("username,current_streak,max_streak,total_wins,total_played").eq("id", O.user.id).single(),
@@ -55,6 +80,12 @@
     ]);
     if (error) console.warn("Zozdle: profile load failed —", error.message);
     O.profile = prof || null;
+    // Streaks restart each season. Without the seasons tables, the all-time streak stays.
+    if (prof) try {
+      const me = await O.playerProfile(prof.username);
+      O.me = me;
+      prof.current_streak = me.current ? me.current.streak : 0;
+    } catch {}
     const dist = {};
     for (const p of plays || []) if (p.solved && p.tries != null) dist[p.tries] = (dist[p.tries] || 0) + 1;
     O.dist = dist;
@@ -76,6 +107,7 @@
       const g = window.ZOZDLE_GAME;
       if (g && g.isDaily && g.isDaily()) g.reloadDaily();
       if (!first && O.user && O.profile && isDefaultName(O.profile.username)) openAccount();
+      else if (O.user) O.seasonsReady.then(maybeRecap);
     }
   }
 
@@ -157,7 +189,7 @@
   O.myLeagues = async () => { const { data, error } = await sb.rpc("my_leagues"); if (error) throw error; return data || []; };
   O.createLeague = async (n) => { const { data, error } = await sb.rpc("create_league", { p_name: n }); if (error) throw error; return data; };
   O.joinLeague = async (c) => { const { data, error } = await sb.rpc("join_league", { p_code: c }); if (error) throw error; return data; };
-  O.globalBoard = async () => { const { data, error } = await sb.rpc("global_board", { p_limit: 100 }); if (error) throw error; return data || []; };
+  O.globalBoard = async () => { const { data, error } = await sb.rpc("global_board", { p_limit: 1000 }); if (error) throw error; return data || []; };
   O.leagueBoard = async (id) => { const { data, error } = await sb.rpc("league_board", { p_league: id }); if (error) throw error; return data || []; };
   O.leagueGrids = async (id, d) => { const { data, error } = await sb.rpc("league_day_grids", { p_league: id, p_date: d }); if (error) throw error; return data || []; };
   O.openCompete = () => openCompete();
@@ -202,10 +234,16 @@
         <div class="btn-row"><button class="btn btn-primary" id="uname-save">Save name</button></div>
         <div class="kv-list" style="margin-top:16px">
           <div class="kv"><span>Current streak</span><span class="v"><svg class="ic flame" aria-hidden="true"><use href="#i-flame"/></svg>${p.current_streak || 0}</span></div>
-          <div class="kv"><span>Max streak</span><span class="v">${p.max_streak || 0}</span></div>
-          <div class="kv"><span>Wins</span><span class="v">${p.total_wins || 0}</span></div>
+          <div class="kv"><span>All-time max streak</span><span class="v">${p.max_streak || 0}</span></div>
+          <div class="kv"><span>All-time wins</span><span class="v">${p.total_wins || 0}</span></div>
         </div>
+        <div id="my-seasons"></div>
         <div class="btn-row" style="margin-top:14px"><button class="btn btn-ghost" id="signout">Sign out</button></div>`;
+      const mine = $("#my-seasons");
+      if (p.username) O.playerProfile(p.username).then((pl) => {
+        mine.innerHTML = badgeRow(pl) + (pl.seasons.length
+          ? `<p class="sec">Season history</p>` + pl.seasons.map((s) => seasonCard(O.seasonName(s.number), s, s.name)).join("") : "");
+      }).catch(() => {});
       $("#uname-save").onclick = async () => {
         const n = $("#uname").value.trim();
         const r = await O.setUsername(n).catch(() => ({ error: "network" }));
@@ -229,21 +267,120 @@
   }
 
   const loading = `<div class="loading">Loading…</div>`;
+  const ORD = { 1: "1st", 2: "2nd", 3: "3rd" };
+  function badgesHTML(list) {
+    return `<div class="badges">` + list.map((b) => {
+      const trophy = `<svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>`;
+      const spark = `<svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg>`;
+      const [cls, icon, title] = b.kind === "place" ? ["p" + b.place, trophy, ORD[b.place] + " place"]
+        : b.kind === "league" ? ["league", `<span class="initials">${esc(b.initials)}</span>`, b.league ? esc(b.league) + " winner" : "League winner"]
+        : ["founder", spark, "Founder"];
+      return `<span class="badge ${cls}"><span class="medal">${icon}</span><span><b>${title}</b>${O.seasonName(b.season)}</span></span>`;
+    }).join("") + `</div>`;
+  }
+  const badgeRow = (pl) => (pl.badges || []).length ? `<p class="sec">Badges</p>` + badgesHTML(pl.badges) : "";
+  function seasonCard(title, s, note, isNow) {
+    return `<div class="season-card">
+      <div class="season-head"><b>${esc(title)}</b>${note ? `<span>${esc(note)}</span>` : ""}</div>` +
+      (s ? `<div class="stats-grid">
+        <div class="stat"><div class="num">${s.points}</div><div class="lbl">Points</div></div>
+        <div class="stat"><div class="num">#${s.place}</div><div class="lbl">Rank</div></div>
+        <div class="stat"><div class="num">${isNow ? s.streak : s.max_streak}</div><div class="lbl">${isNow ? "Streak" : "Max streak"}</div></div>
+        <div class="stat"><div class="num">${s.wins}<small>/${s.played}</small></div><div class="lbl">Wins</div></div>
+      </div>` : `<p class="season-none">No games yet</p>`) + `</div>`;
+  }
+
+  async function renderPlayer(username, back) {
+    const body = $("#compete-body");
+    body.innerHTML = `
+      <button class="link-back" id="pl-back">← Leaderboard</button>
+      <h3 class="detail-title">${esc(username)}</h3>
+      <div id="pl-body">${loading}</div>`;
+    $("#pl-back").onclick = back;
+    const el = $("#pl-body");
+    try {
+      const pl = await O.playerProfile(username);
+      el.innerHTML = (badgeRow(pl) || `<p class="sec">Badges</p><p class="season-none">None yet</p>`) +
+        `<p class="sec">Seasons</p>` +
+        seasonCard("This season", pl.current, O.seasonName(pl.season), true) +
+        (pl.season > 0 ? seasonCard("Last season", pl.last, O.seasonName(pl.season - 1)) : "") +
+        (pl.best ? seasonCard("Best season", pl.best, O.seasonName(pl.best.number)) : "");
+    } catch { el.innerHTML = `<p class="empty">Couldn't load this player.</p>`; }
+  }
+  // Badges go by points, so that is the default view.
+  const SORT_KEY = "zozdle-board-sort";
+  const SORTS = { points: ["points", "max_streak", "wins", "streak"], streak: ["streak", "points", "max_streak", "wins"] };
+  function showBoardRows(el, rows, back) {
+    const draw = (by) => {
+      const keys = SORTS[by];
+      const sorted = rows.slice().sort((a, b) => {
+        for (const k of keys) { const d = (b[k] || 0) - (a[k] || 0); if (d) return d; }
+        return 0;
+      });
+      el.innerHTML = seasonNote() + `<div class="seg" role="group" aria-label="Rank by">` + ["points", "streak"].map((k) =>
+        `<button class="seg-btn${k === by ? " on" : ""}" data-sort="${k}" aria-pressed="${k === by}">${k === "points" ? "Points" : "Streak"}</button>`).join("") + `</div>` +
+        lbTable(sorted.slice(0, 100));
+      el.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => { localStorage.setItem(SORT_KEY, b.dataset.sort); draw(b.dataset.sort); }));
+      el.querySelectorAll("[data-player]").forEach((b) => (b.onclick = () => renderPlayer(b.dataset.player, back)));
+    };
+    draw(localStorage.getItem(SORT_KEY) === "streak" ? "streak" : "points");
+  }
+
+  const daysTo = (iso) => Math.round((Date.parse(iso) - Date.parse(localDate())) / 864e5);
+  function seasonEnd() {
+    const today = localDate();
+    const next = O.seasons.find((s) => s.starts_on > today);
+    if (!next) return null;
+    const now = O.seasonName(next.number - 1), d = daysTo(next.starts_on);
+    return { days: d, text: d === 1 ? `Last day of ${now}` : `${now} ends in ${d} days` };
+  }
+  const seasonNote = () => { const e = seasonEnd(); return e ? `<p class="season-ends">${e.text}</p>` : ""; };
+  function showSeasonChip() {
+    const el = $("#season-chip"), e = seasonEnd();
+    if (!el) return;
+    el.classList.toggle("hidden", !(e && e.days <= 7));
+    if (e) el.textContent = e.text;
+  }
+
+  // Last season's result, once a day for the first seven days of a new season.
+  const RECAP_KEY = "zozdle-recap-seen";
+  function maybeRecap() {
+    const pl = O.me, today = localDate();
+    if (!pl || !pl.last || !pl.last.played) return;
+    const season = O.seasons.filter((s) => s.starts_on <= today).pop();
+    if (!season || season.number !== pl.season || -daysTo(season.starts_on) > 6) return;
+    const seen = O.user.id + " " + today;
+    if (localStorage.getItem(RECAP_KEY) === seen || $(".backdrop.open")) return;
+    localStorage.setItem(RECAP_KEY, seen);
+
+    const s = pl.last, was = O.seasonName(s.number), won = pl.badges.filter((b) => b.season === s.number);
+    $("#recap-title").textContent = was + " results";
+    $("#recap-body").innerHTML =
+      `<p>${O.seasonName(pl.season)} is here, so points and streaks start again from zero. Here's how you did, <strong>${esc(pl.username)}</strong>.</p>` +
+      seasonCard("Your season", s, s.final ? "Final" : "Ranks are final tomorrow") +
+      (won.length ? `<p class="sec">You earned</p>` + badgesHTML(won) : "") +
+      `<div class="btn-row"><button class="btn btn-primary" id="recap-share"><svg class="ic"><use href="#i-share"/></svg> Share</button></div>`;
+    $("#recap-share").onclick = () => window.ZOZDLE_GAME.share(
+      `Zozdle ${was}\n#${s.place} with ${s.points} points\n${s.wins}/${s.played} wins, best streak ${s.max_streak}\nhttps://zozdle.vercel.app`);
+    openModal("#m-recap");
+  }
+
   function lbTable(rows) {
     return `<div class="lb">` + rows.map((r, i) =>
-      `<div class="lb-row${O.profile && r.username === O.profile.username ? " me" : ""}">
+      `<button class="lb-row${O.profile && r.username === O.profile.username ? " me" : ""}" data-player="${esc(r.username)}">
          <span class="lb-rank">${i + 1}</span>
          <span class="lb-name">${esc(r.username)}</span>
          <span class="lb-streak"><svg class="ic flame" aria-hidden="true"><use href="#i-flame"/></svg>${r.streak}</span>
          <span class="lb-pts"><svg class="ic spark" aria-hidden="true"><use href="#i-spark"/></svg>${r.points != null ? r.points : 0}</span>
-       </div>`).join("") + `</div>`;
+       </button>`).join("") + `</div>`;
   }
 
   async function renderGlobal() {
     const body = $("#compete-body"); body.innerHTML = loading;
     try {
       const rows = await O.globalBoard();
-      body.innerHTML = rows.length ? lbTable(rows) : `<p class="empty">No players yet — be the first to start a streak!</p>`;
+      if (rows.length) showBoardRows(body, rows, renderGlobal);
+      else body.innerHTML = `<p class="empty">No players yet — be the first to start a streak!</p>`;
     } catch (e) { body.innerHTML = `<p class="empty">Couldn't load the leaderboard.<br><small>${esc(e && e.message || e)}</small></p>`; }
   }
 
@@ -309,7 +446,7 @@
     const bBtn = $("#d-board"), gBtn = $("#d-grids"), db = $("#detail-body");
     const showBoard = async () => {
       bBtn.classList.add("on"); gBtn.classList.remove("on"); db.innerHTML = loading;
-      try { const rows = await O.leagueBoard(id); db.innerHTML = rows.length ? lbTable(rows) : `<p class="empty">No members yet.</p>`; }
+      try { const rows = await O.leagueBoard(id); if (rows.length) showBoardRows(db, rows, () => renderLeagueDetail(id, name)); else db.innerHTML = `<p class="empty">No members yet.</p>`; }
       catch (e) { db.innerHTML = `<p class="empty">Couldn't load standings.<br><small>${esc(e && e.message || e)}</small></p>`; }
     };
     const showGrids = async () => {
@@ -331,6 +468,8 @@
     const tg = $("#tab-global"); if (tg) tg.onclick = () => showTab("global");
     const tl = $("#tab-leagues"); if (tl) tl.onclick = () => showTab("leagues");
     updateTopbar();
+    showSeasonChip();
+    O.seasonsReady.then(showSeasonChip);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire);
   else wire();

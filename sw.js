@@ -1,6 +1,6 @@
 
 
-const CACHE = "zozdle-v25";
+const CACHE = "zozdle-v28";
 const ASSETS = [
   "./",
   "./index.html",
@@ -16,11 +16,13 @@ const ASSETS = [
   "./js/game/storage.js",
   "./js/game/board.js",
   "./js/game/stats.js",
+  "./js/game/seasons.js",
   "./js/game/dictionary.js",
   "./js/game/calendar.js",
   "./js/game/notifications-ui.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
+  "./icons/icon-192.png",
   "./images/gold-marble.webp",
   "./images/panel-ivory.webp",
 ];
@@ -77,7 +79,7 @@ self.addEventListener("push", (e) => {
   const title = data.title || "Zozdle";
   const opts = {
     body: data.body || "",
-    icon: "icons/icon.svg",
+    icon: "icons/icon-192.png",
     badge: "icons/icon.svg",
     tag: data.tag || undefined,
     data: { url: data.url || "." },

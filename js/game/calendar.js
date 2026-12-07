@@ -11,20 +11,26 @@ export function diToISO(epoch, di) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export function renderCalendarHTML(epoch, dayIndex, statusFor) {
+// Each month is headed by its season. A month that a season starts in is split in two.
+export function renderCalendarHTML(epoch, dayIndex, statusFor, seasonAt = () => null) {
   const start = new Date(epoch); start.setHours(0, 0, 0, 0);
   const now = new Date();
   let y = start.getFullYear(), m = start.getMonth();
   const endY = now.getFullYear(), endM = now.getMonth();
   let html = `<div class="cal-dow">${["S", "M", "T", "W", "T", "F", "S"].map((d) => `<span>${d}</span>`).join("")}</div>`;
   while (y < endY || (y === endY && m <= endM)) {
-    html += `<div class="cal-month">${MONTHS[m]} ${y}</div><div class="cal-grid">`;
-    const lead = new Date(y, m, 1).getDay();
-    for (let i = 0; i < lead; i++) html += `<span class="cal-cell blank"></span>`;
     const days = new Date(y, m + 1, 0).getDate();
+    let section;
     for (let d = 1; d <= days; d++) {
       const cd = new Date(y, m, d); cd.setHours(0, 0, 0, 0);
       const di = dayIndex(cd);
+      const label = seasonAt(Math.max(di, 0));
+      if (d === 1 || label !== section) {
+        section = label;
+        if (d > 1) html += `</div>`;
+        html += `<div class="cal-month">${label ? `<b>${label}</b>` : ""}<span>${MONTHS[m]} ${y}</span></div><div class="cal-grid">`;
+        for (let i = 0; i < cd.getDay(); i++) html += `<span class="cal-cell blank"></span>`;
+      }
       let cls = "cal-cell", click = false;
       if (di < 0) cls += " blank";
       else { const st = statusFor(di); cls += " " + st; click = st !== "future"; }

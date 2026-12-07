@@ -30,9 +30,9 @@
   --present: #d97706;
   --present-deep: #92400e;
   --on-present: #2a2a2a;
-  --absent: #e4e2de;
-  --absent-deep: #b8b4ac;
-  --on-absent: #4f4535;
+  --absent: #78726a;
+  --absent-deep: #524d46;
+  --on-absent: #ffffff;
   --missed: #fee2e2;
   --on-missed: #991b1b;
   --error: #ba1a1a;
@@ -216,6 +216,8 @@ body::before {
 #sub-meta { color: var(--primary); }
 #sub-answer { color: var(--correct); }
 #sub-answer.lose { color: var(--error); }
+
+.season-chip { align-self: center; margin: 0; padding: 2px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.9); font-size: 12px; line-height: 16px; font-weight: 700; color: var(--primary); }
 
 /* ---------- board ---------- */
 .board-wrap {
@@ -558,8 +560,11 @@ body::before {
 .lb { display: grid; gap: 6px; }
 .lb-row {
   display: grid; grid-template-columns: 22px 1fr auto auto; align-items: center; gap: 12px;
+  width: 100%; text-align: left; font-family: var(--font); color: var(--text); cursor: pointer;
   padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface-low);
+  transition: background var(--press);
 }
+.lb-row:hover { background: var(--gold-soft); }
 .lb-row.me { border: 2px solid var(--gold); border-bottom: 4px solid var(--gold-deep); background: var(--gold-soft); box-shadow: var(--shadow-sm); }
 .lb-rank, .lb-streak, .lb-pts { font: 600 12px/16px var(--font-mono); white-space: nowrap; }
 .lb-rank { color: var(--muted); }
@@ -589,6 +594,29 @@ body::before {
 .link-back { border: 0; background: none; color: var(--cobalt); font: 700 14px/20px var(--font); cursor: pointer; padding: 4px 0; }
 .detail-title { font: 700 19px/24px var(--font-display); color: var(--text); margin: 2px 0 0; overflow-wrap: anywhere; }
 
+/* player profile */
+.badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge { display: inline-flex; align-items: center; gap: 10px; padding: 8px 14px 8px 8px; border: 1px solid var(--gold-60); border-radius: var(--r); background: var(--surface-low); font-size: 12px; line-height: 16px; color: var(--muted); }
+.badge b { display: block; font-size: 14px; line-height: 18px; color: var(--text); }
+.medal { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 2px solid; }
+.medal .ic { width: 18px; height: 18px; }
+.p1 .medal { background: #f2d675; border-color: #9a7209; color: #5c4300; }
+.p2 .medal { background: #dfe3e8; border-color: #7b8794; color: #3b4652; }
+.p3 .medal { background: #e3ac7c; border-color: #8f5427; color: #54290a; }
+.league .medal { background: var(--cobalt); border-color: var(--cobalt-deep); color: #fff; }
+.medal .initials { font: 700 12px/1 var(--font-display); }
+.founder .medal { background: var(--gold-soft); border-color: var(--gold); color: var(--primary); }
+.modal .season-ends { margin: 0 0 10px; text-align: center; font-size: 14px; font-weight: 700; color: var(--primary); }
+#m-recap .btn-row { margin-top: 18px; }
+.season-card { margin-bottom: 14px; }
+.season-head { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 14px; line-height: 20px; color: var(--muted); }
+.season-head b { color: var(--text); }
+.season-card .stats-grid { margin: 0; }
+.season-card .num { font-size: 20px; line-height: 26px; }
+.season-card .num small { font-size: 13px; color: var(--muted); }
+.season-card .lbl { font-size: 11px; letter-spacing: 0; }
+.modal .season-none { margin: 0; font-size: 14px; color: var(--muted); }
+
 .grid-card { padding: 14px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface-low); }
 .grid-card.me { border: 2px solid var(--gold); background: var(--gold-soft); }
 .grid-card:last-child { margin-bottom: 0; }
@@ -612,6 +640,7 @@ body::before {
 .cal::-webkit-scrollbar { display: none; }
 .cal-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; position: sticky; top: 0; z-index: 1; padding-bottom: 8px; background: #efe7d9; border-bottom: 1px solid var(--gold-40); }
 .cal-dow span { text-align: center; font-size: 12px; line-height: 16px; font-weight: 700; color: var(--muted); }
+.cal-month b { display: block; margin-bottom: 2px; font: 700 17px/22px var(--font-display); letter-spacing: 0; text-transform: none; color: var(--text); }
 .cal-month { margin: 14px 0 8px; font-size: 12px; line-height: 16px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--primary); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .cal-cell {

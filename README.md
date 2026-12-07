@@ -13,9 +13,10 @@ Zozdle is a Wordle-style daily puzzle where the word is randomly **4, 5, or 6 le
 - **Variable word length** — the length is randomised daily, making each game feel genuinely different
 - **Server-authoritative scoring** — the answer never reaches the browser; every guess is scored by a PostgreSQL stored function that returns only tile colours
 - **Offline-first** — the full game runs with no network using a pre-cached ~56k word list and a seeded PRNG for offline daily consistency
-- **Archive mode** — play any past daily; archive wins count toward played/win stats but the streak is strictly Daily-only (backfilling is blocked at the database level)
+- **Archive mode** — play any past daily; archive wins count toward all-time stats but the streak is strictly Daily-only (backfilling is blocked at the database level)
 - **No word repeats** — the same answer can't appear twice until the entire ~3,400-word pool is exhausted (~9 years at one word per day)
-- **Points & leaderboards** — solving in fewer tries earns more points (6 down to 1); global and league leaderboards rank by streak, with points as the tiebreaker
+- **Points & leaderboards** — solving in fewer tries earns more points (6 down to 1); global and league leaderboards rank by points or by streak
+- **Seasons** — each season starts points and streaks from zero while keeping past results; the top three players, league winners and Season 0 players earn profile badges
 - **Win distribution bars** — shown across all three modes; server-side distribution is computed from the `plays` table and fetched in parallel with the profile on sign-in
 - **Multiplayer** — sign in with a 6-digit email OTP, create or join friend leagues, view each other's full guess grids (letters + colours revealed only after you finish your own puzzle)
 - **Push notifications** — optional reminders when the new daily goes live, and a last-hour nudge if you haven't played yet, delivered via Web Push even when the app is closed
@@ -57,7 +58,11 @@ Archive plays write to the same `plays` table as the daily but call `submit_arch
 
 ### Points
 
-Each solved game scores `7 − tries` points (6 for a first-guess win, down to 1 for a sixth-try win), computed and stored server-side inside the same transaction that updates the streak — never trusted from the client. Leaderboards sort by streak first, points second, so a tie on streak is broken by who's actually solving faster.
+Each solved game scores `7 − tries` points (6 for a first-guess win, down to 1 for a sixth-try win), computed and stored server-side inside the same transaction that updates the streak — never trusted from the client. From Season 1, only Daily games earn season points. Leaderboards sort by points, with a switch to sort by streak.
+
+### Seasons
+
+A game belongs to the season its puzzle date falls in, and each season has its own rows in `season_stats`, so starting one resets nothing in place. A season is started by hand, at least two days ahead, with `select start_season('Name', '2026-12-15');` in the SQL editor. Badges appear a day after the next season starts, once every time zone has finished the last puzzle.
 
 ### Auth
 

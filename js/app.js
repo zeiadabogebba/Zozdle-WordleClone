@@ -5,6 +5,7 @@ import { createBoard } from "./game/board.js";
 import { blankStats, loadStats, recordStats, recordStatsNoStreak, renderDist } from "./game/stats.js";
 import { showDefinition } from "./game/dictionary.js";
 import { fmtDate, diToISO, renderCalendarHTML } from "./game/calendar.js";
+import { seasonList, seasonOn } from "./game/seasons.js";
 import { renderNotifySettings, onNotifyToggle } from "./game/notifications-ui.js";
 
 const Z = window.ZOZDLE || {};
@@ -17,6 +18,11 @@ const DAY = 86400000;
 
 const dayIndex = makeDayIndex(EPOCH, DAY);
 const { dailyPuzzle, randomPuzzle } = makePuzzlePicker(ANSWERS, LENGTHS);
+
+const seasonStartDi = () => {
+  const s = seasonOn(diToISO(EPOCH, dayIndex()));
+  return s ? dayIndex(new Date(s.starts_on + "T00:00:00")) : 0;
+};
 
 let VALID = null;
 function validSet() {
@@ -177,7 +183,7 @@ function onWin(r) {
   toast(["Genius!", "Magnificent!", "Impressive!", "Splendid!", "Great!", "Phew!"][r] || "Solved!");
   if (state.server) { const o = window.ZOZDLE_ONLINE; o && o.refreshProfile && o.refreshProfile(); }
   else {
-    if (state.mode === "daily") recordStats(KEY.stats, state.di, true, r + 1);
+    if (state.mode === "daily") recordStats(KEY.stats, state.di, true, r + 1, seasonStartDi());
     else if (state.mode === "archive") recordStatsNoStreak(KEY.stats, true, r + 1);
     persistGame();
   }
@@ -304,8 +310,7 @@ function shareText() {
   const grid = state.evals.map((ev) => ev.map((s) => sq[s]).join("")).join("\n");
   return head + (settings.hard ? " *" : "") + "\n" + grid;
 }
-async function share() {
-  const text = shareText();
+async function share(text) {
   try {
     if (navigator.share && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) {
       await navigator.share({ text });
@@ -333,7 +338,7 @@ function openStats() {
     const s = loadStats(KEY.stats);
     $("#st-played").textContent = s.played;
     $("#st-win").textContent = s.played ? Math.round((s.wins / s.played) * 100) : 0;
-    $("#st-streak").textContent = s.cur;
+    $("#st-streak").textContent = s.lastWinDay >= seasonStartDi() ? s.cur : 0;
     $("#st-max").textContent = s.max;
     renderDist(ROWS, s.dist, curTries);
   }
@@ -446,6 +451,7 @@ async function buildCalendar() {
   cal.innerHTML = `<div class="loading">Loading…</div>`;
   const todayDi = dayIndex();
   let statusFor;
+  if (window.ZOZDLE_ONLINE && window.ZOZDLE_ONLINE.seasonsReady) await window.ZOZDLE_ONLINE.seasonsReady;
   if (archiveOnline()) {
     const map = {};
     try {
@@ -469,7 +475,10 @@ async function buildCalendar() {
       return di === todayDi ? "today" : "miss";
     };
   }
-  cal.innerHTML = renderCalendarHTML(EPOCH, dayIndex, statusFor);
+  cal.innerHTML = renderCalendarHTML(EPOCH, dayIndex, statusFor, (di) => {
+    const s = seasonList().length && seasonOn(diToISO(EPOCH, di));
+    return s ? window.ZOZDLE_ONLINE.seasonName(s.number) : null;
+  });
   cal.querySelectorAll("[data-di]").forEach((b) => (b.onclick = () => selectArchiveDay(+b.dataset.di)));
   cal.scrollTop = cal.scrollHeight;
 }
@@ -481,6 +490,7 @@ function init() {
 
   window.ZOZDLE_GAME = {
     toast,
+    share,
     isDaily: () => !!(state && state.mode === "daily"),
     reloadDaily: () => { if (state && state.mode === "daily") setMode("daily"); },
   };
@@ -494,7 +504,7 @@ function init() {
   $("#mode-daily").addEventListener("click", () => setMode("daily"));
   $("#mode-archive").addEventListener("click", openArchive);
   $("#mode-practice").addEventListener("click", () => setMode("practice"));
-  $("#btn-share").addEventListener("click", share);
+  $("#btn-share").addEventListener("click", () => share(shareText()));
   $("#btn-newpractice").addEventListener("click", () => { closeModals(); startPractice(); });
   $("#resume-continue").addEventListener("click", closeModals);
   $("#resume-reset").addEventListener("click", () => { closeModals(); startPractice(); });

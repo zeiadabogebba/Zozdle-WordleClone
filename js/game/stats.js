@@ -8,13 +8,13 @@ export function loadStats(statsKey) {
   return load(statsKey, blankStats());
 }
 
-export function recordStats(statsKey, di, win, tries) {
+export function recordStats(statsKey, di, win, tries, seasonDi = 0) {
   const s = loadStats(statsKey);
   if (s.lastDay === di) return;
   s.played++;
   if (win) {
     s.wins++; s.dist[tries] = (s.dist[tries] || 0) + 1;
-    s.cur = s.lastWinDay === di - 1 ? s.cur + 1 : 1;
+    s.cur = s.lastWinDay === di - 1 && s.lastWinDay >= seasonDi ? s.cur + 1 : 1;
     s.lastWinDay = di;
     s.max = Math.max(s.max, s.cur);
   } else { s.cur = 0; }

@@ -10,7 +10,7 @@
   <!-- PWA -->
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
-  <link rel="apple-touch-icon" href="icons/icon.svg" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -64,6 +64,8 @@
       <span id="sub-answer" class="hidden"></span>
     </div>
 
+    <p class="season-chip hidden" id="season-chip"></p>
+
     <div class="board-wrap">
       <div class="board" id="board" aria-label="Guess board"></div>
     </div>
@@ -94,18 +96,21 @@
 
       <p class="sec">Modes</p>
       <p><strong>Daily</strong> — one new word every day, the same for everyone worldwide. Share your coloured grid after you finish.</p>
-      <p><strong>Archive</strong> — play any past daily you missed. Archive results count toward your played &amp; win stats but never your streak.</p>
+      <p><strong>Archive</strong> — play any past daily you missed. Archive results count toward your all-time played &amp; win stats but never your streak or season points.</p>
       <p><strong>Practice</strong> — endless random words any time. Practice games are completely separate and never affect your stats.</p>
 
       <p class="sec">Points</p>
-      <p>Every solved game earns points based on how few tries it took:</p>
+      <p>Every solved Daily earns season points based on how few tries it took:</p>
       <div class="pts">
         <span>1 try<b>6 pts</b></span><span>2 tries<b>5 pts</b></span><span>3 tries<b>4 pts</b></span><span>4 tries<b>3 pts</b></span><span>5 tries<b>2 pts</b></span><span>6 tries<b>1 pt</b></span>
       </div>
-      <p>Points are shown on leaderboards as <strong>✦ pts</strong> and break ties when players have the same streak.</p>
+      <p>Leaderboards rank players by points. You can switch them to streaks.</p>
 
       <p class="sec">Stats &amp; streaks</p>
       <p>Your <strong>streak</strong> grows by completing the Daily each day in a row. Miss a day and it resets — the Archive can't recover it. Sign in to compete on global and league leaderboards.</p>
+
+      <p class="sec">Seasons</p>
+      <p>Each new season starts everyone's <strong>points and streak</strong> again from zero. The <strong>top 3 players by points</strong> earn a badge on their profile, and so does the winner of each league. Tap a name on the leaderboard to see that player's seasons.</p>
 
       <p class="sec">Notifications</p>
       <p>Signed in, you can switch on two reminders in <strong>Settings</strong>: a nudge when the <strong>new Zozdle goes live</strong>, and a heads-up <strong>1 hour before it changes</strong> if you haven't played — so your streak never slips.</p>
@@ -221,6 +226,17 @@
         <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
       </div>
       <div id="account-body"></div>
+    </div>
+  </div>
+
+  <!-- ===== Season results ===== -->
+  <div class="backdrop" id="m-recap" role="dialog" aria-modal="true" aria-labelledby="recap-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="recap-title">Season results</h2>
+        <button class="icon-btn" data-close aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+      </div>
+      <div id="recap-body"></div>
     </div>
   </div>
 
