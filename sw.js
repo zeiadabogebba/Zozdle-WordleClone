@@ -1,6 +1,6 @@
 
 
-const CACHE = "zozdle-v30";
+const CACHE = "zozdle-v31";
 const ASSETS = [
   "./",
   "./index.html",

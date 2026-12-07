@@ -6,7 +6,7 @@
   const ok = !!(cfg.url && cfg.anonKey && /^https?:\/\//.test(cfg.url) && window.supabase);
   const $ = (s) => document.querySelector(s);
 
-  const O = (window.ZOZDLE_ONLINE = { enabled: ok, user: null, profile: null, seasons: [] });
+  const O = (window.ZOZDLE_ONLINE = { enabled: ok, user: null, guest: null, guestsAllowed: false, profile: null, seasons: [] });
 
   O.seasonName = (n) => {
     if (!n) return "Season 0";
@@ -111,11 +111,51 @@
     }
   }
 
+  // Guests are on if anonymous sign-ins are switched on in Supabase.
+  const GUESTS_KEY = "zozdle-guests", TICKET_KEY = "zozdle-guest-ticket";
+  O.guestsAllowed = localStorage.getItem(GUESTS_KEY) === "1";
+  const guestsReady = (async () => {
+    try {
+      const r = await fetch(cfg.url + "/auth/v1/settings", { headers: { apikey: cfg.anonKey } });
+      if (!r.ok) return;
+      O.guestsAllowed = !!(await r.json()).external.anonymous_users;
+      localStorage.setItem(GUESTS_KEY, O.guestsAllowed ? "1" : "0");
+    } catch {}
+  })();
+
+  // The first guess makes the guest account.
+  async function ensureSession() {
+    if (O.user || O.guest) return true;
+    const { data, error } = await sb.auth.signInAnonymously();
+    if (error) return false;
+    O.guest = data.user;
+    return true;
+  }
+  async function keepGuest() {
+    if (!O.guest) return;
+    try {
+      const { data } = await sb.rpc("guest_ticket");
+      if (data) localStorage.setItem(TICKET_KEY, data);
+    } catch {}
+  }
+  async function claimGuest() {
+    const ticket = localStorage.getItem(TICKET_KEY);
+    if (!O.user || !ticket) return;
+    try {
+      const { error } = await sb.rpc("claim_guest", { p_ticket: ticket });
+      if (!error) localStorage.removeItem(TICKET_KEY);
+    } catch {}
+  }
+
   O.ready = new Promise((resolve) => {
     let done = false;
     sb.auth.onAuthStateChange((_e, session) => {
-      O.user = session ? session.user : null;
+      const u = session ? session.user : null;
+      O.user = u && !u.is_anonymous ? u : null;
+      O.guest = u && u.is_anonymous ? u : null;
       setTimeout(async () => {
+        await claimGuest();
+        if (!O.user && !O.guest) await guestsReady;
         await loadProfile();
         onAuth();
         if (!done) { done = true; resolve(); }
@@ -124,7 +164,7 @@
   });
 
   O.dailyStatus = async () => { const { data, error } = await sb.rpc("daily_status", { p_date: localDate() }); if (error) throw error; return data; };
-  O.submitGuess = async (g, date) => { const { data, error } = await sb.rpc("submit_guess", { p_guess: g, p_date: date || localDate() }); return error ? { error: "network" } : data; };
+  O.submitGuess = async (g, date) => { if (!(await ensureSession())) return { error: "network" }; const { data, error } = await sb.rpc("submit_guess", { p_guess: g, p_date: date || localDate() }); return error ? { error: "network" } : data; };
 
 
   const VAPID = (window.ZOZDLE_PUSH && window.ZOZDLE_PUSH.vapidPublic) || "";
@@ -175,7 +215,7 @@
   };
   O.myPlays = async () => { const { data, error } = await sb.from("plays").select("puzzle_date,solved,finished,tries"); if (error) throw error; return data || []; };
   O.archiveStatus = async (date) => { const { data, error } = await sb.rpc("archive_status", { p_date: date }); if (error) throw error; return data; };
-  O.submitArchiveGuess = async (g, date) => { const { data, error } = await sb.rpc("submit_archive_guess", { p_guess: g, p_date: date }); return error ? { error: "network" } : data; };
+  O.submitArchiveGuess = async (g, date) => { if (!(await ensureSession())) return { error: "network" }; const { data, error } = await sb.rpc("submit_archive_guess", { p_guess: g, p_date: date }); return error ? { error: "network" } : data; };
 
 
   // Destructive buttons need a second tap within four seconds.
@@ -220,6 +260,7 @@
     const body = $("#account-body");
     if (!O.user) {
       body.innerHTML = `
+        ${O.guest ? `<p>You're playing as a guest. Sign up to <strong>keep your streak</strong> and join the leaderboards.</p>` : ""}
         <p>No passwords — enter your email and we'll send a <strong>6-digit code</strong>.</p>
         <input class="field" id="auth-email" type="email" inputmode="email" placeholder="you@email.com" autocomplete="email" />
         <div class="btn-row"><button class="btn btn-primary" id="auth-send">Send code</button></div>
@@ -241,6 +282,7 @@
         const token = $("#auth-code").value.trim();
         if (token.length < 6) return toast("Enter the 6-digit code", true);
         const btn = $("#auth-verify"); btn.disabled = true;
+        await keepGuest();
         const { error } = await O.verify(pendingEmail, token); btn.disabled = false;
         if (error) return toast("Invalid or expired code", true);
         closeModals(); toast("Signed in ✦");

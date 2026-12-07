@@ -30,7 +30,15 @@ function validSet() {
   return VALID;
 }
 
-function onlineDaily() { const o = window.ZOZDLE_ONLINE; return !!(o && o.enabled && o.user); }
+// Guests play the server's puzzles too, on an account with no email.
+const asGuest = () => { const o = window.ZOZDLE_ONLINE; return !!(o && o.enabled && !o.user && (o.guest || o.guestsAllowed)); };
+function onlineDaily() {
+  const o = window.ZOZDLE_ONLINE;
+  if (o && o.enabled && o.user) return true;
+  const saved = load(KEY.daily, null);
+  const startedLocally = saved && saved.di === dayIndex() && (saved.guesses || []).length > 0;
+  return asGuest() && !startedLocally;
+}
 
 const KEY = { daily: "zozdle-daily-v1", practice: "zozdle-practice-v1", archive: "zozdle-archive-v1", stats: "zozdle-stats-v1", set: "zozdle-settings-v1", seen: "zozdle-seen-help" };
 
@@ -106,11 +114,12 @@ function shakeRow(msg, bad) {
 }
 
 // A daily belongs to the day it was opened on. A game in progress at midnight can be
-// finished within the hour; any other daily left open gives way to the new one.
+// finished until 12:15; any other daily left open gives way to the new one.
 function dailyExpired() {
   if (!state || state.mode !== "daily" || state.day === dayIndex()) return false;
+  const now = new Date();
   const inProgress = state.row > 0 && !state.done;
-  return !(inProgress && state.day === dayIndex() - 1 && new Date().getHours() < 1);
+  return !(inProgress && state.day === dayIndex() - 1 && now.getHours() === 0 && now.getMinutes() < 15);
 }
 
 async function submit() {
@@ -191,10 +200,11 @@ function onWin(r) {
   state.done = true; state.win = true;
   toast(["Genius!", "Magnificent!", "Impressive!", "Splendid!", "Great!", "Phew!"][r] || "Solved!");
   if (state.server) { const o = window.ZOZDLE_ONLINE; o && o.refreshProfile && o.refreshProfile(); }
-  else {
+  // A guest's statistics are kept on the device.
+  if (!state.server || state.guest) {
     if (state.mode === "daily") recordStats(KEY.stats, state.di, true, r + 1, seasonStartDi());
     else if (state.mode === "archive") recordStatsNoStreak(KEY.stats, true, r + 1);
-    persistGame();
+    if (!state.server) persistGame();
   }
   revealSubline();
   setTimeout(openStats, 1500);
@@ -202,10 +212,11 @@ function onWin(r) {
 function onLose() {
   state.done = true; state.win = false;
   if (state.server) { const o = window.ZOZDLE_ONLINE; o && o.refreshProfile && o.refreshProfile(); }
-  else {
+  // A guest's statistics are kept on the device.
+  if (!state.server || state.guest) {
     if (state.mode === "daily") recordStats(KEY.stats, state.di, false, 0);
     else if (state.mode === "archive") recordStatsNoStreak(KEY.stats, false, 0);
-    persistGame();
+    if (!state.server) persistGame();
   }
   revealSubline();
   if (state.mode === "archive") toast("The word was " + state.answer.toUpperCase(), true);
@@ -262,7 +273,7 @@ async function startDailyServer() {
   catch (e) { toast("Couldn't reach the daily — playing offline", true); return startDaily(); }
   const evals = (res.patterns || []).map(patToEval);
   state = {
-    mode: "daily", server: true, date: res.date, day, di: res.number - 1, len: res.length,
+    mode: "daily", server: true, guest: asGuest(), date: res.date, day, di: res.number - 1, len: res.length,
     answer: res.word || null, guesses: (res.guesses || []).slice(),
     evals, row: evals.length, current: "",
     done: !!res.finished, win: !!res.solved,
@@ -410,7 +421,7 @@ function setMode(mode) {
   }
 }
 
-const archiveOnline = () => { const o = window.ZOZDLE_ONLINE; return !!(o && o.enabled && o.user); };
+const archiveOnline = () => { const o = window.ZOZDLE_ONLINE; return !!(o && o.enabled && (o.user || asGuest())); };
 
 async function loadArchive(di) {
   syncTabs("archive");
@@ -421,7 +432,7 @@ async function loadArchive(di) {
     if (!res || res.error) return toast("Couldn't load that day", true);
     const evals = (res.patterns || []).map(patToEval);
     state = {
-      mode: "archive", server: true, archiveDate: diToISO(EPOCH, di), di,
+      mode: "archive", server: true, guest: asGuest(), archiveDate: diToISO(EPOCH, di), di,
       len: res.length, answer: res.word || null,
       guesses: (res.guesses || []).slice(), evals, row: evals.length,
       current: "", done: !!res.finished, win: !!res.solved,

@@ -50,7 +50,7 @@ No endpoint — logged in or out — ever returns the day's word ahead of a fini
 
 ### Offline mode
 
-When signed out (or offline), today's word is derived deterministically from the date via a mulberry32 seeded PRNG — `seed = ((dayIndex + 1) * 2654435761) >>> 0`. The same seed always produces the same word, so an offline player always sees the consistent daily puzzle without any server call. This is a client-side echo of the server's own random pick, not a shared source of truth — signed-in play always defers to the server.
+Signed-out players play the server's puzzle on a guest account (Supabase anonymous sign-in) created by their first guess. Guests stay off the leaderboards, and a new account takes over the guest's games and streak. Offline, or with guests switched off, today's word is derived deterministically from the date via a mulberry32 seeded PRNG — `seed = ((dayIndex + 1) * 2654435761) >>> 0`. The same seed always produces the same word, so an offline player always sees the consistent daily puzzle without any server call. This is a client-side echo of the server's own random pick, not a shared source of truth — signed-in play always defers to the server.
 
 ### Archive integrity
 
