@@ -61,7 +61,7 @@ function toast(msg, bad) {
   setTimeout(() => {
     el.classList.add("out");
     el.addEventListener("animationend", () => el.remove(), { once: true });
-  }, 1100);
+  }, Math.max(1100, msg.length * 60));
 }
 
 const Board = createBoard({ boardEl: $("#board"), keyboardEl: $("#keyboard"), rows: ROWS, onKey: (key) => handleKey(key) });
@@ -139,7 +139,8 @@ async function submit() {
     if (res.error) {
       const msg = { length: "Not enough letters", invalid: "Not in word list",
         finished: "Already finished", no_attempts: "No guesses left",
-        auth: "Please sign in", network: "Connection error — try again" }[res.error] || "Try again";
+        auth: "Please sign in", network: "Connection error — try again",
+        busy: "Too many new players on this network. Sign in or try again later." }[res.error] || "Try again";
       return shakeRow(msg, true);
     }
     const ev = patToEval(res.pattern);

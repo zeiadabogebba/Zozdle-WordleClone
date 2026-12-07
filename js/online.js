@@ -123,13 +123,13 @@
     } catch {}
   })();
 
-  // The first guess makes the guest account.
+  // The first guess makes the guest account. Returns what went wrong, if anything.
   async function ensureSession() {
-    if (O.user || O.guest) return true;
+    if (O.user || O.guest) return null;
     const { data, error } = await sb.auth.signInAnonymously();
-    if (error) return false;
+    if (error) return error.status === 429 ? "busy" : "network";
     O.guest = data.user;
-    return true;
+    return null;
   }
   async function keepGuest() {
     if (!O.guest) return;
@@ -164,7 +164,7 @@
   });
 
   O.dailyStatus = async () => { const { data, error } = await sb.rpc("daily_status", { p_date: localDate() }); if (error) throw error; return data; };
-  O.submitGuess = async (g, date) => { if (!(await ensureSession())) return { error: "network" }; const { data, error } = await sb.rpc("submit_guess", { p_guess: g, p_date: date || localDate() }); return error ? { error: "network" } : data; };
+  O.submitGuess = async (g, date) => { const problem = await ensureSession(); if (problem) return { error: problem }; const { data, error } = await sb.rpc("submit_guess", { p_guess: g, p_date: date || localDate() }); return error ? { error: "network" } : data; };
 
 
   const VAPID = (window.ZOZDLE_PUSH && window.ZOZDLE_PUSH.vapidPublic) || "";
@@ -215,7 +215,7 @@
   };
   O.myPlays = async () => { const { data, error } = await sb.from("plays").select("puzzle_date,solved,finished,tries"); if (error) throw error; return data || []; };
   O.archiveStatus = async (date) => { const { data, error } = await sb.rpc("archive_status", { p_date: date }); if (error) throw error; return data; };
-  O.submitArchiveGuess = async (g, date) => { if (!(await ensureSession())) return { error: "network" }; const { data, error } = await sb.rpc("submit_archive_guess", { p_guess: g, p_date: date }); return error ? { error: "network" } : data; };
+  O.submitArchiveGuess = async (g, date) => { const problem = await ensureSession(); if (problem) return { error: problem }; const { data, error } = await sb.rpc("submit_archive_guess", { p_guess: g, p_date: date }); return error ? { error: "network" } : data; };
 
 
   // Destructive buttons need a second tap within four seconds.
