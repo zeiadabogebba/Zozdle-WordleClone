@@ -124,7 +124,7 @@
   });
 
   O.dailyStatus = async () => { const { data, error } = await sb.rpc("daily_status", { p_date: localDate() }); if (error) throw error; return data; };
-  O.submitGuess = async (g) => { const { data, error } = await sb.rpc("submit_guess", { p_guess: g, p_date: localDate() }); return error ? { error: "network" } : data; };
+  O.submitGuess = async (g, date) => { const { data, error } = await sb.rpc("submit_guess", { p_guess: g, p_date: date || localDate() }); return error ? { error: "network" } : data; };
 
 
   const VAPID = (window.ZOZDLE_PUSH && window.ZOZDLE_PUSH.vapidPublic) || "";
@@ -178,6 +178,20 @@
   O.submitArchiveGuess = async (g, date) => { const { data, error } = await sb.rpc("submit_archive_guess", { p_guess: g, p_date: date }); return error ? { error: "network" } : data; };
 
 
+  // Destructive buttons need a second tap within four seconds.
+  function tapTwice(btn, again, run) {
+    const label = btn.textContent;
+    let timer, armed = false;
+    const reset = () => { armed = false; btn.textContent = label; btn.classList.remove("armed"); };
+    btn.onclick = async () => {
+      clearTimeout(timer);
+      if (!armed) { armed = true; btn.textContent = again; btn.classList.add("armed"); timer = setTimeout(reset, 4000); return; }
+      btn.disabled = true;
+      await run();
+      btn.disabled = false; reset();
+    };
+  }
+
   let pendingEmail = "";
 
   O.signIn = (email) => sb.auth.signInWithOtp({ email });
@@ -192,6 +206,11 @@
   O.globalBoard = async () => { const { data, error } = await sb.rpc("global_board", { p_limit: 1000 }); if (error) throw error; return data || []; };
   O.leagueBoard = async (id) => { const { data, error } = await sb.rpc("league_board", { p_league: id }); if (error) throw error; return data || []; };
   O.leagueGrids = async (id, d) => { const { data, error } = await sb.rpc("league_day_grids", { p_league: id, p_date: d }); if (error) throw error; return data || []; };
+  const call = async (fn, args) => { const { data, error } = await sb.rpc(fn, args); return error ? { error: "network" } : data || {}; };
+  O.leaveLeague = (id) => call("leave_league", { p_league: id });
+  O.removeMember = (id, name) => call("remove_member", { p_league: id, p_username: name });
+  O.deleteLeague = (id) => call("delete_league", { p_league: id });
+  O.deleteAccount = () => call("delete_account");
   O.openCompete = () => openCompete();
   O.openAccount = () => openAccount();
 
@@ -208,7 +227,8 @@
           <p style="margin-top:12px">Enter the 6-digit code from the email:</p>
           <input class="field code-input" id="auth-code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
           <div class="btn-row"><button class="btn btn-ghost" id="auth-verify">Sign in</button></div>
-        </div>`;
+        </div>
+        <div class="account-links"><a href="privacy.html">Privacy</a></div>`;
       $("#auth-send").onclick = async () => {
         const email = $("#auth-email").value.trim();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast("Enter a valid email", true);
@@ -238,7 +258,23 @@
           <div class="kv"><span>All-time wins</span><span class="v">${p.total_wins || 0}</span></div>
         </div>
         <div id="my-seasons"></div>
-        <div class="btn-row" style="margin-top:14px"><button class="btn btn-ghost" id="signout">Sign out</button></div>`;
+        <div class="btn-row" style="margin-top:14px"><button class="btn btn-ghost" id="signout">Sign out</button></div>
+        <div class="account-links"><a href="privacy.html">Privacy</a><button id="del-open">Delete account</button></div>
+        <div id="del-panel" class="hidden">
+          <p>This permanently deletes your account, games, points and badges. It <strong>can't be undone</strong>. Leagues you own pass to another member.</p>
+          <label class="field-label" for="del-confirm">Type DELETE to confirm</label>
+          <input class="field" id="del-confirm" autocomplete="off" autocapitalize="characters" />
+          <div class="btn-row"><button class="btn btn-danger" id="del-go" disabled>Delete my account</button></div>
+        </div>`;
+      $("#del-open").onclick = () => { $("#del-panel").classList.remove("hidden"); $("#del-confirm").focus(); };
+      $("#del-confirm").oninput = (e) => { $("#del-go").disabled = e.target.value.trim().toUpperCase() !== "DELETE"; };
+      $("#del-go").onclick = async () => {
+        $("#del-go").disabled = true;
+        const r = await O.deleteAccount();
+        if (!r.ok) { $("#del-go").disabled = false; return toast("Couldn't delete your account", true); }
+        await sb.auth.signOut({ scope: "local" });
+        closeModals(); toast("Account deleted");
+      };
       const mine = $("#my-seasons");
       if (p.username) O.playerProfile(p.username).then((pl) => {
         mine.innerHTML = badgeRow(pl) + (pl.seasons.length
@@ -411,13 +447,13 @@
       const leagues = await O.myLeagues();
       const list = $("#lg-list");
       list.innerHTML = leagues.length ? leagues.map((l) =>
-        `<button class="league-item" data-id="${l.id}" data-name="${esc(l.name)}">
+        `<button class="league-item" data-id="${l.id}" data-name="${esc(l.name)}" data-owner="${l.owner ? 1 : ""}">
            <span class="li-name">${esc(l.name)}</span>
            <span class="li-meta">${l.members} player${l.members === 1 ? "" : "s"} · <b>${esc(l.code)}</b></span>
          </button>`).join("")
         : `<p class="empty">No leagues yet. Create one and share the code with friends.</p>`;
       list.querySelectorAll(".league-item").forEach((b) =>
-        b.onclick = () => renderLeagueDetail(b.dataset.id, b.dataset.name));
+        b.onclick = () => renderLeagueDetail(b.dataset.id, b.dataset.name, !!b.dataset.owner));
     } catch (e) { $("#lg-list").innerHTML = `<p class="empty">Couldn't load your leagues.<br><small>${esc(e && e.message || e)}</small></p>`; }
   }
 
@@ -435,28 +471,49 @@
       </div>`;
   }
 
-  async function renderLeagueDetail(id, name) {
+  async function renderLeagueDetail(id, name, owner) {
     const body = $("#compete-body");
     body.innerHTML = `
       <button class="link-back" id="lg-back">← Leagues</button>
       <h3 class="detail-title">${esc(name)}</h3>
-      <div class="seg"><button class="seg-btn on" id="d-board">Standings</button><button class="seg-btn" id="d-grids">Today's grids</button></div>
+      <div class="seg"><button class="seg-btn on" id="d-board">Standings</button><button class="seg-btn" id="d-grids">Grids</button><button class="seg-btn" id="d-manage">Manage</button></div>
       <div id="detail-body">${loading}</div>`;
     $("#lg-back").onclick = () => renderLeagues();
-    const bBtn = $("#d-board"), gBtn = $("#d-grids"), db = $("#detail-body");
+    const bBtn = $("#d-board"), gBtn = $("#d-grids"), mBtn = $("#d-manage"), db = $("#detail-body");
+    const pick = (btn) => [bBtn, gBtn, mBtn].forEach((b) => b.classList.toggle("on", b === btn));
     const showBoard = async () => {
-      bBtn.classList.add("on"); gBtn.classList.remove("on"); db.innerHTML = loading;
-      try { const rows = await O.leagueBoard(id); if (rows.length) showBoardRows(db, rows, () => renderLeagueDetail(id, name)); else db.innerHTML = `<p class="empty">No members yet.</p>`; }
+      pick(bBtn); db.innerHTML = loading;
+      try { const rows = await O.leagueBoard(id); if (rows.length) showBoardRows(db, rows, () => renderLeagueDetail(id, name, owner)); else db.innerHTML = `<p class="empty">No members yet.</p>`; }
       catch (e) { db.innerHTML = `<p class="empty">Couldn't load standings.<br><small>${esc(e && e.message || e)}</small></p>`; }
     };
     const showGrids = async () => {
-      gBtn.classList.add("on"); bBtn.classList.remove("on"); db.innerHTML = loading;
+      pick(gBtn); db.innerHTML = loading;
       try {
         const rows = await O.leagueGrids(id, localDate());
         db.innerHTML = rows.length ? rows.map(gridCard).join("")
           : `<p class="empty">🔒 Finish today's Zozdle to reveal everyone's grids.</p>`;
       } catch (e) { db.innerHTML = `<p class="empty">Couldn't load grids.<br><small>${esc(e && e.message || e)}</small></p>`; }
     };
+    const showManage = async () => {
+      pick(mBtn); db.innerHTML = loading;
+      let others = [];
+      if (owner) try { others = (await O.leagueBoard(id)).map((r) => r.username).filter((u) => !O.profile || u !== O.profile.username); } catch {}
+      if (!mBtn.classList.contains("on")) return;
+      db.innerHTML =
+        others.map((u) => `<div class="member"><span class="lb-name">${esc(u)}</span><button class="mini-btn" data-remove="${esc(u)}">Remove</button></div>`).join("") +
+        (others.length ? `<p>Removing someone changes the invite code.</p>` : "") +
+        `<div class="btn-row"><button class="btn btn-ghost" id="d-leave">Leave league</button>` +
+        (owner ? `<button class="btn btn-danger" id="d-delete">Delete league</button>` : "") + `</div>`;
+      db.querySelectorAll("[data-remove]").forEach((b) => tapTwice(b, "Tap again", async () => {
+        const r = await O.removeMember(id, b.dataset.remove);
+        if (!r.code) return toast("Couldn't remove them", true);
+        await showManage(); toast(`Removed. New invite code: ${r.code}`);
+      }));
+      const out = (msg) => { renderLeagues(); toast(msg); };
+      tapTwice($("#d-leave"), "Tap again to leave", async () => (await O.leaveLeague(id)).ok ? out("You left " + name) : toast("Couldn't leave", true));
+      if (owner) tapTwice($("#d-delete"), "Tap again to delete for everyone", async () => (await O.deleteLeague(id)).ok ? out("League deleted") : toast("Couldn't delete it", true));
+    };
+    mBtn.onclick = showManage;
     bBtn.onclick = showBoard; gBtn.onclick = showGrids;
     showBoard();
   }

@@ -1,9 +1,10 @@
 
 
-const CACHE = "zozdle-v29";
+const CACHE = "zozdle-v30";
 const ASSETS = [
   "./",
   "./index.html",
+  "./privacy.html",
   "./css/styles.css",
   "./js/config.js",
   "./js/app.js",

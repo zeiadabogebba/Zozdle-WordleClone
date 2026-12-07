@@ -11,7 +11,7 @@ export function makeDayIndex(epoch, dayMs) {
   return function dayIndex(d = new Date()) {
     const m = new Date(d); m.setHours(0, 0, 0, 0);
     const e = new Date(epoch); e.setHours(0, 0, 0, 0);
-    return Math.floor((m - e) / dayMs);
+    return Math.round((m - e) / dayMs); // midnights can be an hour off a whole day when clocks change
   };
 }
 

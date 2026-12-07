@@ -35,7 +35,7 @@ function onlineDaily() { const o = window.ZOZDLE_ONLINE; return !!(o && o.enable
 const KEY = { daily: "zozdle-daily-v1", practice: "zozdle-practice-v1", archive: "zozdle-archive-v1", stats: "zozdle-stats-v1", set: "zozdle-settings-v1", seen: "zozdle-seen-help" };
 
 const settings = Object.assign(
-  { hard: false, crt: true, motion: false },
+  { hard: false, motion: false },
   load(KEY.set, {})
 );
 let state = null;
@@ -105,7 +105,16 @@ function shakeRow(msg, bad) {
   row.addEventListener("animationend", () => row.classList.remove("shake"), { once: true });
 }
 
+// A daily belongs to the day it was opened on. A game in progress at midnight can be
+// finished within the hour; any other daily left open gives way to the new one.
+function dailyExpired() {
+  if (!state || state.mode !== "daily" || state.day === dayIndex()) return false;
+  const inProgress = state.row > 0 && !state.done;
+  return !(inProgress && state.day === dayIndex() - 1 && new Date().getHours() < 1);
+}
+
 async function submit() {
+  if (dailyExpired()) { toast("A new Zozdle is ready"); return setMode("daily"); }
   const guess = state.current;
   if (guess.length < state.len) return shakeRow("Not enough letters", true);
   if (!validSet().has(guess)) return shakeRow("Not in word list", true);
@@ -116,7 +125,7 @@ async function submit() {
     locked = true;
     const res = state.mode === "archive"
       ? await window.ZOZDLE_ONLINE.submitArchiveGuess(guess, state.archiveDate)
-      : await window.ZOZDLE_ONLINE.submitGuess(guess);
+      : await window.ZOZDLE_ONLINE.submitGuess(guess, state.date);
     locked = false;
     if (res.error) {
       const msg = { length: "Not enough letters", invalid: "Not in word list",
@@ -242,17 +251,18 @@ function startDaily() {
   if (saved && saved.di === di) p = { len: saved.len, word: saved.answer };
   else p = dailyPuzzle(di);
 
-  state = { mode: "daily", di, len: p.len, answer: p.word, guesses: [], evals: [], row: 0, current: "", done: false, win: false };
+  state = { mode: "daily", di, day: di, len: p.len, answer: p.word, guesses: [], evals: [], row: 0, current: "", done: false, win: false };
   if (saved && saved.di === di) replay(saved);
   setupBoard();
 }
 async function startDailyServer() {
+  const day = dayIndex();
   let res;
   try { res = await window.ZOZDLE_ONLINE.dailyStatus(); }
   catch (e) { toast("Couldn't reach the daily — playing offline", true); return startDaily(); }
   const evals = (res.patterns || []).map(patToEval);
   state = {
-    mode: "daily", server: true, di: res.number - 1, len: res.length,
+    mode: "daily", server: true, date: res.date, day, di: res.number - 1, len: res.length,
     answer: res.word || null, guesses: (res.guesses || []).slice(),
     evals, row: evals.length, current: "",
     done: !!res.finished, win: !!res.solved,
@@ -303,12 +313,10 @@ function setupBoard() {
 
 function shareText() {
   const sq = { correct: "🟩", present: "🟨", absent: "⬛" };
-  const head =
-    state.mode === "daily"
-      ? `Zozdle #${state.di + 1} ${state.win ? state.guesses.length : "X"}/${ROWS} · ${state.len}`
-      : `Zozdle Practice ${state.win ? state.guesses.length : "X"}/${ROWS} · ${state.len}`;
+  const name = { daily: `Zozdle #${state.di + 1}`, archive: `Zozdle Archive #${state.di + 1}` }[state.mode] || "Zozdle Practice";
+  const head = `${name} ${state.win ? state.guesses.length : "X"}/${ROWS} · ${state.len}`;
   const grid = state.evals.map((ev) => ev.map((s) => sq[s]).join("")).join("\n");
-  return head + (settings.hard ? " *" : "") + "\n" + grid;
+  return head + (settings.hard ? " *" : "") + "\n" + grid + "\nhttps://zozdle.vercel.app";
 }
 async function share(text) {
   try {
@@ -381,9 +389,7 @@ function startCountdown() {
 }
 
 function applySettings() {
-  document.documentElement.style.setProperty("--crt", settings.crt ? 0.5 : 0);
   $("#set-hard").checked = settings.hard;
-  $("#set-crt").checked = settings.crt;
   $("#set-motion").checked = settings.motion;
 }
 
@@ -517,7 +523,6 @@ function init() {
     }
     settings.hard = e.target.checked; save(KEY.set, settings);
   });
-  $("#set-crt").addEventListener("change", (e) => { settings.crt = e.target.checked; save(KEY.set, settings); applySettings(); });
   $("#set-motion").addEventListener("change", (e) => { settings.motion = e.target.checked; save(KEY.set, settings); });
   $("#set-notify-new").addEventListener("change", (e) => onNotifyToggle("notify_new", e.target, toast));
   $("#set-notify-before").addEventListener("change", (e) => onNotifyToggle("notify_before", e.target, toast));
@@ -534,6 +539,10 @@ function init() {
     if (e.key === "Enter") { e.preventDefault(); handleKey("enter"); }
     else if (e.key === "Backspace") { e.preventDefault(); handleKey("back"); }
     else if (/^[a-zA-Z]$/.test(e.key)) handleKey(e.key.toLowerCase());
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !modalOpen() && dailyExpired()) setMode("daily");
   });
 
   if (!localStorage.getItem(KEY.seen)) {
